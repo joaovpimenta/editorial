@@ -1,11 +1,29 @@
-"""Check the audit itself against nested lists and an unrelated speech block."""
+"""Check the publication audit against dependency changes and nested lists."""
 import runpy
+import tempfile
 from pathlib import Path
 
 from playwright.sync_api import Error, sync_playwright
 
 root = Path(__file__).resolve().parent.parent
-capture = runpy.run_path(str(root / "scripts/audit-publication-parity.py"))["CAPTURE"]
+audit = runpy.run_path(str(root / "scripts/audit-publication-parity.py"))
+prepare = audit["prepare_baseline_dependencies"]
+with tempfile.TemporaryDirectory() as tmp:
+    previous = Path(tmp)
+    prepare(previous, "same", "same")
+    assert (previous / "node_modules").samefile(root / "node_modules")
+with tempfile.TemporaryDirectory() as tmp:
+    previous = Path(tmp)
+    (previous / "package.json").write_text('{"scripts":{"postinstall":"exit 1"}}')
+    (previous / "package-lock.json").write_text('{"lockfileVersion":3,"packages":{"":{}}}')
+    modules = previous / "node_modules"
+    modules.mkdir()
+    (modules / "stale").touch()
+    prepare(previous, "old", "new")
+    assert not modules.is_symlink() and not (modules / "stale").exists()
+print("PASS: unchanged locks share modules, changed locks use a clean install without scripts")
+
+capture = audit["CAPTURE"]
 with sync_playwright() as pw:
     browser = pw.chromium.launch()
     page = browser.new_page()
