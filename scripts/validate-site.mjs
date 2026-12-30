@@ -3,11 +3,21 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const cliArgs = process.argv.slice(2);
+const unknownArgs = cliArgs.filter(arg => arg !== "--template");
+if (unknownArgs.length > 0) {
+  console.error(`Unknown option(s): ${unknownArgs.join(", ")} (supported: --template)`);
+  process.exit(1);
+}
+if (cliArgs.includes("--template")) process.env.SITE_VALIDATE_TEMPLATE = "1";
+const includeTemplate = process.env.SITE_VALIDATE_TEMPLATE === "1";
+
 const checks = [
   ["Check repository diagnostics", ["scripts/test-repository-health.mjs"]],
   ["Run article contract tests", ["scripts/test-article-contract.mjs"]],
   ["Run article v2 contract tests", ["scripts/test-markdown-v2.mjs"]],
   ["Run markdown article compiler tests", ["scripts/test-markdown-article.mjs"]],
+  ...(includeTemplate ? [["Verify shipped template distribution", ["scripts/test-template-distribution.mjs"]]] : []),
   ["Validate generation registry", ["scripts/validate-generation.mjs"]],
   ["Run generation composer tests", ["scripts/test-generation.cjs"]],
   ["Run init-site bootstrap tests", ["scripts/test-init-site.mjs"]],

@@ -1,5 +1,11 @@
 # Build, validação e publicação
 
+## Validar um site criado a partir do template
+
+Depois de configurar o site, rode `node scripts/validate-site.mjs` e `node scripts/build-site.mjs`. O acervo precisa ter pelo menos um artigo válido. Ele pode usar outra identidade, taxonomia e repositório, com ou sem o guia original. Confira o título, a data e o retorno ao arquivo nos dois primeiros cartões. Os testes em Chromium também abrem cada artigo gerado.
+
+Para validar a distribuição original, rode `node scripts/validate-site.mjs --template`. Esse modo exige a identidade neutra e somente o guia de exemplo. Os workflows do repositório de origem o ativam com `SITE_VALIDATE_TEMPLATE=1`. As cópias adotadas continuam verificando as tags, capas, links e identidade configurados. Ao trocar conteúdo ou tema, revise a referência visual do site antes de atualizá-la.
+
 ## Preparação do artigo
 
 Antes de escrever, consulte os módulos e o catálogo compacto dos temas publicados:

@@ -1,6 +1,7 @@
 import { copyFile, cp, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { seedTestExample, copyTestCover } from "./lib/test-articles.mjs";
 import { PUBLIC_ROOT_FILES } from "./lib/site-artifact.mjs";
 import { buildMarkdownPreview } from "./lib/markdown-site-artifact.mjs";
 
@@ -20,16 +21,13 @@ for (const file of PUBLIC_ROOT_FILES) {
 await copyFile(path.join(root, "site.config.json"), path.join(sourceRoot, "site.config.json"));
 await cp(path.join(root, "theme"), path.join(sourceRoot, "theme"), { recursive: true });
 await cp(path.join(root, "assets"), path.join(sourceRoot, "assets"), { recursive: true });
-await cp(path.join(root, "articles"), path.join(sourceRoot, "articles"), { recursive: true });
+await seedTestExample(sourceRoot);
 await copyFile(path.join(root, "content", "tts-lexicon.json"),
   path.join(sourceRoot, "content", "tts-lexicon.json"));
-await copyFile(path.join(root, "generation", "taxonomy", "tags.json"),
-  path.join(sourceRoot, "generation", "taxonomy", "tags.json"));
 
 await mkdir(path.join(sourceRoot, "assets", "preview"), { recursive: true });
 await mkdir(path.join(sourceRoot, "articles", "preview"), { recursive: true });
-await copyFile(path.join(root, "articles", "introducao-ao-editorial", "cover.jpg"),
-  path.join(sourceRoot, "articles", "preview", "cover.jpg"));
+await copyTestCover(path.join(sourceRoot, "articles", "preview"));
 await writeFile(path.join(sourceRoot, "assets", "preview", "manual.pdf"), "%PDF-1.4\n% fixture\n");
 const opening = "O pacote mantém os metadados no catálogo e carrega o corpo pelo HTML compilado.";
 await writeFile(path.join(sourceRoot, "articles", "preview", "article.md"), `---

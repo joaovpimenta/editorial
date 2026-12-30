@@ -179,21 +179,41 @@ class KokoroReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Slot HTML duplicado"):
             kokoro_release.article_blocks(invalid, self.lexicon)
 
-    def test_shipped_article_preserves_tts_markup_in_compiled_html(self):
+    def test_article_catalog_and_bilingual_markup_in_compiled_html(self):
         root = Path(__file__).resolve().parents[2]
+        node = os.environ.get("SITE_NODE", "node")
         with tempfile.TemporaryDirectory(prefix="tts-article-preview-") as temporary:
             preview = Path(temporary) / "site"
             subprocess.run(
-                [os.environ.get("SITE_NODE", "node"),
-                 str(root / "scripts/build-markdown-preview.mjs"), "--output-dir", str(preview)],
+                [node, str(root / "scripts/build-markdown-preview.mjs"), "--output-dir", str(preview)],
                 cwd=root, check=True, capture_output=True, text=True,
             )
-            article = article_selection.read_article("introducao-ao-editorial", dist_dir=preview)
-            segments = kokoro_release.segments_for_article(article, {})
+            catalog = json.loads((preview / "assets" / "articles-catalog.json").read_text(encoding="utf-8"))
+            self.assertTrue(catalog["articles"])
+            for record in catalog["articles"]:
+                article = article_selection.read_article(record["slug"], dist_dir=preview)
+                segments = kokoro_release.segments_for_article(article, {})
+                self.assertTrue(segments)
+                self.assertTrue(any(segment["text"].strip() for segment in segments))
+
+            if os.environ.get("SITE_VALIDATE_TEMPLATE") == "1":
+                fixture = article_selection.read_article("introducao-ao-editorial", dist_dir=preview)
+                title = "Editorial: guia prático de tudo o que este template oferece"
+            else:
+                bilingual = Path(temporary) / "bilingual"
+                subprocess.run(
+                    [node, str(root / "scripts/build-markdown-browser-fixture.mjs"), "--destination", str(bilingual)],
+                    cwd=root, check=True, capture_output=True, text=True,
+                )
+                fixture = article_selection.read_article(
+                    "introducao-ao-editorial", article_dir=Path(temporary) / "markdown-browser-source" / "articles",
+                    dist_dir=bilingual, expected_source_sha="a" * 40,
+                )
+                title = "Editorial em Markdown"
+            segments = kokoro_release.segments_for_article(fixture, {})
         self.assertTrue(any(r["lang"] == "en-us" and r["text"].strip() == "template"
                             for s in segments for r in s["runs"]))
-        text = " ".join(segment["text"] for segment in segments)
-        self.assertIn("Editorial: guia prático de tudo o que este template oferece", text)
+        self.assertIn(title, " ".join(s["text"] for s in segments))
 
         inline_article = {
             "slug": "sample",

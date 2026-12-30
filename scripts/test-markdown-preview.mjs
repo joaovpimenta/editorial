@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { writeTestTaxonomy } from "./lib/test-articles.mjs";
 import { cp, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import os from "node:os";
@@ -67,8 +68,7 @@ try {
   await cp(path.join(root, "assets"), path.join(sourceRoot, "assets"), { recursive: true });
   await cp(path.join(root, "content", "tts-lexicon.json"),
     path.join(sourceRoot, "content", "tts-lexicon.json"));
-  await cp(path.join(root, "generation", "taxonomy", "tags.json"),
-    path.join(sourceRoot, "generation", "taxonomy", "tags.json"));
+  await writeTestTaxonomy(sourceRoot);
   await mkdir(path.join(sourceRoot, "assets", "preview"), { recursive: true });
   await writeFile(path.join(sourceRoot, "assets", "preview", "manual.pdf"), Buffer.from("download"));
   await writeFile(path.join(sourceRoot, "articles", "preview", "cover.jpg"), Buffer.from("cover"));
@@ -115,8 +115,10 @@ try {
   assert.equal(catalog.articles.length, 1);
   assert.equal(catalog.articles[0].path, "content/articles/preview.html");
   assert.equal(catalog.articles[0].image, "assets/preview/cover.jpg");
+  const siteConfig = JSON.parse(await readFile(path.join(sourceRoot, "site.config.json"), "utf8"));
+  const escapedSiteName = siteConfig.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const route = await readFile(path.join(first.destination, "preview/index.html"), "utf8");
-  assert.match(route, /<title>Preview HTML — Editorial<\/title>/);
+  assert.match(route, new RegExp(`<title>Preview HTML — ${escapedSiteName}<\/title>`));
   assert.match(route, /rel="canonical" href="\.\.\/preview\/"/);
   assert.match(route, /src="\.\.\/site-config\.js"/);
   assert.match(route, /src="\.\.\/article\.js/);

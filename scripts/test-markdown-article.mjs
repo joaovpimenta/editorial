@@ -287,8 +287,18 @@ assert.throws(() => fromLegacyArticle({ ...legacy, bodyHtml: "<p>Abertura.</p><h
 
 assert.equal(fs.existsSync(path.join(rootPath, "content/articles")), false,
   "the retired content/articles directory must not exist in the single self-contained layout");
-const articleDirs = fs.readdirSync(path.join(rootPath, "articles"), { withFileTypes: true }).map(entry => entry.name);
-assert.deepEqual(articleDirs, ["introducao-ao-editorial"], "the template ships the single introducao-ao-editorial example article");
-assert.equal(fs.existsSync(path.join(rootPath, "articles/introducao-ao-editorial/article.md")), true);
+const articleEntries = fs.readdirSync(path.join(rootPath, "articles"), { withFileTypes: true });
+assert.ok(articleEntries.length >= 1, "articles/ must contain at least one article directory");
+for (const entry of articleEntries) {
+  assert.equal(entry.isDirectory() && !entry.isSymbolicLink(), true,
+    `articles/${entry.name} must be a regular directory`);
+  assert.match(entry.name, /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    `articles/${entry.name} must use a lowercase kebab-case slug`);
+  for (const requiredFile of ["article.md", "cover.jpg"]) {
+    const target = path.join(rootPath, "articles", entry.name, requiredFile);
+    assert.equal(fs.existsSync(target) && fs.lstatSync(target).isFile(), true,
+      `articles/${entry.name}/${requiredFile} must be a regular file`);
+  }
+}
 
 console.log(`markdown article compiler: ${failures.length} table-driven negative cases + guard checks + complex fixture + Markdown-only source inventory passed`);

@@ -76,6 +76,10 @@ with ensure_multi_article_dist(repo_root, requested_root, min_articles=4) as roo
                 touch.goto(f'http://127.0.0.1:{server.server_port}/article.html?slug=introducao-ao-editorial')
                 touch.locator('#recommendations').wait_for(state='visible', timeout=20000)
                 card = touch.locator('#recommendations-list .recent-item').first
+                # Finish layout before measuring the real long press, including the offline fallback.
+                touch.wait_for_function("""() => [...document.querySelectorAll('[data-mermaid="true"]')]
+                    .every(node => node.querySelector("svg") || node.classList.contains("mermaid-error"))""",
+                    timeout=20000)
                 touch.evaluate('document.fonts.ready')
                 card.locator('.recent-image').evaluate("image => image.scrollIntoView({block: 'center', behavior: 'instant'})")
                 card.locator('img').evaluate('(image) => image.decode().catch(() => {})')

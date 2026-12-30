@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
+SITE_NAME = json.loads((ROOT / "site.config.json").read_text(encoding="utf-8"))["name"]
 DIST = Path(os.environ.get("SITE_UI_ROOT", ROOT / "dist"))
 SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
@@ -68,6 +69,33 @@ def read_artifact():
     return records
 
 
+def check_archive_navigation(page, origin, records):
+    catalog = {item["slug"]: item for item in records}
+    page.goto(f"{origin}/editorial/index.html", wait_until="domcontentloaded")
+    seen = set()
+    for index in range(min(2, len(records))):
+        card = page.locator(".recent-item").nth(index)
+        link = card.locator("h3 a")
+        url = link.evaluate("a => a.href")
+        slug = urlsplit(url).path.rstrip("/").split("/")[-1]
+        assert slug not in seen, f"duplicate archive link: {slug}"
+        seen.add(slug)
+        article = catalog[slug]
+        date = page.evaluate("""value => new Intl.DateTimeFormat(document.documentElement.lang, {
+            dateStyle: "medium", timeZone: "UTC"
+        }).format(new Date(value + "T00:00:00Z"))""", article["publishedAt"])
+        assert link.inner_text() == article["title"], slug
+        assert card.locator(".post-meta").inner_text().startswith(date), slug
+        link.click()
+        page.wait_for_url(url)
+        page.locator("#article-actions").wait_for(state="visible")
+        assert page.locator("#article-heading").inner_text() == article["title"], slug
+        assert page.locator("#article-meta").inner_text().startswith(date), slug
+        page.locator("a.brand").click()
+        page.wait_for_url(f"{origin}/editorial/index.html")
+        page.locator(".recent-item").first.wait_for(state="visible")
+
+
 def main():
     records = read_artifact()
     handler = functools.partial(BasePathHandler, directory=str(DIST))
@@ -113,11 +141,13 @@ def main():
                         """)
                         page.route("**/*", lambda route: route.continue_()
                                    if route.request.url.startswith(origin + "/") else route.abort())
+                        check_archive_navigation(page, origin, records)
+                        assert not errors, f"{label} archive errors: {errors}"
                         for record in records:
                             errors.clear()
                             slug = record["slug"]
                             page.goto(f"{origin}/editorial/{slug}/", wait_until="domcontentloaded")
-                            assert page.title() == f"{record['title']} — Editorial"
+                            assert page.title() == f"{record['title']} — {SITE_NAME}"
                             assert page.locator('link[rel="canonical"]').get_attribute("href") == f"../{slug}/"
                             page.locator("#article-actions").wait_for(state="visible", timeout=20000)
                             assert page.locator("#article-heading").inner_text() == record["title"], slug
