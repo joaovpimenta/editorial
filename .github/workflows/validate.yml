@@ -89,4 +89,6 @@ jobs:
       - name: Verify article recommendations
         run: python scripts/test-recommendations-browser.py
       - name: Verify visual baseline fidelity
-        run: python scripts/snapshot-visual.py --check --root dist --styles-and-dom-only
+        run: |
+          python scripts/test-portable-styles.py
+          python scripts/snapshot-visual.py --check --root dist --styles-and-dom-only

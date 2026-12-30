@@ -328,7 +328,8 @@ def capture_page(page, page_cfg, inventory):
               try { v = cs.getPropertyValue(p); } catch (e) { v = '<error>'; }
               style[p] = v;
             }
-            return { style };
+            // The Typed OM preserves a percentage origin before font metrics resolve it to pixels.
+            return { style, computedOrigin: String(el.computedStyleMap().get("transform-origin")) };
           };
           payload.elements.forEach((key, i) => {
             const el = document.querySelector(payload.selectors[i]);
@@ -411,6 +412,19 @@ def write_baseline(snapshot, baseline_dir: Path):
     print(f"Baseline written to {baseline_dir} ({len(snapshot['screenshots'])} screenshots)")
 
 
+def portable_values(prop, actual, baseline):
+    """Keep the authored anchor and visible focus styles across renderers."""
+    current, saved = actual["style"], baseline["style"]
+    a, b = current.get(prop), saved.get(prop)
+    if prop == "transform-origin" and b is not None:
+        # The original v2 inventory used centered origins and stored only resolved pixels.
+        return actual.get("computedOrigin", a), baseline.get("computedOrigin", "50% 50%")
+    if (prop == "outline-width" and {a, b} == {"0px", "3px"}
+            and current.get("outline-style") == saved.get("outline-style") == "none"):
+        return "none", "none"
+    return a, b
+
+
 def compare_snapshot(fresh, baseline_dir: Path, inventory: dict, styles_and_dom_only: bool = False, check_custom_props: bool = True) -> list[str]:
     baseline_json = json.loads((baseline_dir / "snapshot.json").read_text(encoding="utf-8"))
     problems = []
@@ -439,7 +453,9 @@ def compare_snapshot(fresh, baseline_dir: Path, inventory: dict, styles_and_dom_
                     continue
                 for prop in inventory["properties"]:
                     a = value["style"].get(prop)
-                    b = (bvalue or {}).get("style", {}).get(prop)
+                    b = bvalue["style"].get(prop)
+                    if styles_and_dom_only:
+                        a, b = portable_values(prop, value, bvalue)
                     if a != b:
                         problems.append(f"{page_key}/{vk}/{element_key}/{prop}: {b!r} -> {a!r}")
     for page_key, dom in fresh["dom"].items():

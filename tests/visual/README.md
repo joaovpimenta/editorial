@@ -45,4 +45,12 @@ python scripts/snapshot-visual.py --check --root dist --styles-and-dom-only
 
 Screenshots PNG podem variar entre sistemas operacionais (métricas de fonte do
 rasterizador local). Em CI cross-OS use `--styles-and-dom-only` quando o baseline
-tiver sido gravado em outro SO; localmente use o modo completo.
+tiver sido gravado em outro SO. Localmente use o modo completo.
+
+Nesse modo de CI, a comparação usa a origem CSS antes da conversão em pixels
+que depende da fonte instalada. Os elementos da referência v2 usam o centro
+(`50% 50%`). Novas capturas registram também a origem em CSS. Em contornos com
+estilo `none`, o Chromium pode reportar a largura inicial como `0px` ou `3px`.
+Contornos visíveis continuam com comparação exata. O teste
+`python scripts/test-portable-styles.py` exercita ambos os casos e exige que
+mudanças de origem, cor, estilo ou espessura visível sejam detectadas.
