@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
+import { parse } from "yaml";
 import os from "node:os";
 import { diagnoseRepository } from "./lib/repository-health.mjs";
 
@@ -25,3 +26,18 @@ try {
   assert.match(healthy.commands.validate, /validate-site\.mjs/);
 } finally { await rm(root, { recursive: true, force: true }); }
 console.log("PASS: repository diagnostics distinguish required failures from optional tools");
+
+for (const [workflow, jobId, before] of [
+  ["validate.yml", "browser", "${{ github.event.pull_request.base.sha }}"],
+  ["pages.yml", "validate", "${{ steps.deployed_before.outputs.sha }}"],
+]) {
+  const file = new URL(`../.github/workflows/${workflow}`, import.meta.url);
+  const job = parse(await readFile(file, "utf8")).jobs[jobId];
+  const install = job.steps.findIndex(step => step.run?.includes("playwright install chromium"));
+  const parity = job.steps.findIndex(step => step.run?.includes("scripts/audit-publication-parity.py"));
+  assert.ok(install >= 0 && parity > install, `${workflow} must install Chromium before comparing the two builds`);
+  assert.equal(job["runs-on"], "ubuntu-24.04", `${workflow} needs a runner supported by the pinned Playwright`);
+  assert.equal(job.steps[parity].env.BEFORE_SHA, before);
+  assert.equal(job.steps[parity].env.AFTER_SHA, "${{ github.sha }}");
+}
+console.log("PASS: publication checks use a compatible Chromium runner and the intended revisions");

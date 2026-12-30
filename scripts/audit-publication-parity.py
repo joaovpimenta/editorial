@@ -89,15 +89,31 @@ CAPTURE = """lexicon => {
   const header = document.querySelector('.article-header').cloneNode(true);
   const body = document.querySelector('#article-body').cloneNode(true);
   const holder = document.createElement('div'); holder.lang = 'pt-BR'; holder.append(header, body);
+  // Recorded narration groups a nested list into its outer reading block.
+  // Native speech addresses each list item. Preserve both coordinates.
+  const position = (node, elements) => {
+    const nested = [];
+    while (!elements.includes(node)) {
+      const list = node?.parentElement;
+      const parent = list?.parentElement;
+      if (node?.tagName !== 'LI' || !list?.matches('ol,ul') || parent?.tagName !== 'LI') {
+        throw new Error('speech block absent from reading nodes');
+      }
+      const lists = [...parent.children].filter(child => child.matches('ol,ul'));
+      nested.unshift([list.tagName, lists.indexOf(list), [...list.children].indexOf(node)]);
+      node = parent;
+    }
+    return {blockIndex: elements.indexOf(node), nested};
+  };
   const compact = (units, elements) => {
     const nodeIds = new WeakMap(); let next = 0;
     const narratable = [...new Set(units.map(unit => unit.node))];
     const id = node => { if (!nodeIds.has(node)) nodeIds.set(node, String(++next)); return nodeIds.get(node); };
-    return units.map(unit => { if (elements.indexOf(unit.node) < 0) throw new Error('speech block absent from reading nodes'); return ({ blockIndex: elements.indexOf(unit.node), sentenceIndex: unit.sentenceIndex,
+    return units.map(unit => ({ ...position(unit.node, elements), sentenceIndex: unit.sentenceIndex,
       chapterBlockIndex: narratable.indexOf(unit.node), segments: unit.segments.map(segment => ({
         text: segment.text, lang: segment.lang, separatorBefore: segment.separatorBefore,
         words: segment.words.map(({start, end, nodes}) => ({start, end, nodeIds: nodes.map(id)}))
-      })) }); });
+      })) }));
   };
   const roots = [header.querySelector('#article-heading'), header.querySelector('#article-dek'), body];
   const clone = compact(window.SiteSpeech.buildBlocks(roots, lexicon),
