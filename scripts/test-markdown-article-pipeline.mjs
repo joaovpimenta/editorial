@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { copyTestCover } from "./lib/test-articles.mjs";
 import { PUBLIC_ROOT_FILES } from "./lib/site-artifact.mjs";
 
 const run = promisify(execFile);
@@ -13,7 +14,6 @@ const tempRoot = await mkdtemp(path.join(os.tmpdir(), "editorial-markdown-pipeli
 const fixtureRoot = path.join(tempRoot, "fixture");
 const buildScript = path.join(root, "scripts", "build-articles.mjs");
 const lintScript = path.join(root, "scripts", "lint-articles.mjs");
-const coverSource = path.join(root, "articles", "introducao-ao-editorial", "cover.jpg");
 
 try {
   await mkdir(path.join(fixtureRoot, "articles", "markdown-fixture"), { recursive: true });
@@ -29,7 +29,7 @@ try {
   for (const entry of await readdir(path.join(root, "assets"), { withFileTypes: true })) {
     if (entry.isFile()) await cp(path.join(root, "assets", entry.name), path.join(fixtureRoot, "assets", entry.name));
   }
-  await cp(coverSource, path.join(fixtureRoot, "articles", "markdown-fixture", "cover.jpg"));
+  await copyTestCover(path.join(fixtureRoot, "articles", "markdown-fixture"));
   await cp(path.join(root, "generation", "taxonomy", "tags.json"),
     path.join(fixtureRoot, "generation", "taxonomy", "tags.json"));
 

@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
+SITE_NAME = json.loads((ROOT / "site.config.json").read_text(encoding="utf-8"))["name"]
 
 
 class BasePathHandler(SimpleHTTPRequestHandler):
@@ -74,7 +75,7 @@ def main():
                                if route.request.url.startswith(origin + "/") else route.abort())
 
                     page.goto(base + "/preview/#fontes", wait_until="domcontentloaded")
-                    assert page.title() == "Preview de migração — Editorial"
+                    assert page.title() == f"Preview de migração — {SITE_NAME}"
                     assert page.evaluate("window.SitePublicationSha") == "a" * 40
                     assert page.locator('link[rel="canonical"]').get_attribute("href") == "../preview/"
                     assert page.evaluate("location.hash") == "#fontes"

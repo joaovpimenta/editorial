@@ -19,7 +19,12 @@ assert.match(validate({ ...article, bodyHtml: '<p><a href="assets/<span lang="en
 assert.match(validate({ ...article, bodyHtml: "<p><img src='assets/<span lang=\"en-US\">cqrs</span>/image.jpg'></p>" })[0].message, /URL attributes/);
 assert.match(validate({ ...article, publishedAt: "2026-02-30" })[0].message, /valid ISO/);
 assert.match(validate({ ...article, image: "assets/other/cover.jpg" })[0].message, /image must point/);
-assert.ok(validateArticleCatalog([{ file: "articles/fixture/article.md", article }, { file: "articles/fixture/article.md", article }]).some(error => /duplicate article/.test(error.message)));
+const duplicates = validateArticleCatalog([
+  { file: "articles/fixture/article.md", article },
+  { file: "articles/fixture/article.md", article },
+]);
+assert.ok(duplicates.some(error => error.message === "duplicate article slug: fixture"));
+assert.ok(duplicates.some(error => error.message === "duplicate article title"));
 // The preview must use the first displayed paragraph, not a summary or the
 // next block's text. Inline formatting and HTML entities are plain text.
 assert.equal(

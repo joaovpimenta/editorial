@@ -62,6 +62,7 @@ jobs:
         run: node scripts/validate-site.mjs
         env:
           SITE_REQUIRE_TTS_TESTS: "1"
+          SITE_VALIDATE_TEMPLATE: ${{ github.repository == 'joaovpimenta/editorial' && '1' || '0' }}
       - name: Build the production HTML artifact
         run: node scripts/build-site.mjs
       - name: Resolve the last successfully deployed Pages revision

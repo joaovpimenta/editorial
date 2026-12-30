@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { writeTestTaxonomy } from "./lib/test-articles.mjs";
 import { compileMarkdownArticle } from "./lib/markdown-article.mjs";
 
 const source = `---
@@ -106,7 +107,7 @@ const diagramResult = await compileMarkdownArticle({
 });
 assert.match(diagramResult.slots.body, /class="mermaid-figure"/);
 
-const { mkdtemp, mkdir, writeFile, cp, rm, symlink } = await import("node:fs/promises");
+const { mkdtemp, mkdir, writeFile, rm, symlink } = await import("node:fs/promises");
 const { tmpdir } = await import("node:os");
 const path = await import("node:path");
 const { compileArticleCorpus } = await import("./lib/article-corpus.mjs");
@@ -115,7 +116,7 @@ const root = await mkdtemp(path.join(tmpdir(), "editorial-article-corpus-"));
 try {
   await mkdir(path.join(root, "assets"), { recursive: true });
   await mkdir(path.join(root, "generation/taxonomy"), { recursive: true });
-  await cp("generation/taxonomy/tags.json", path.join(root, "generation/taxonomy/tags.json"));
+  await writeTestTaxonomy(root);
   for (const slug of ["teste", "outro"]) {
     await mkdir(path.join(root, "articles", slug), { recursive: true });
     await writeFile(path.join(root, "articles", slug, "cover.jpg"), "fixture");
@@ -146,6 +147,14 @@ try {
   await assert.rejects(() => compileArticleCorpus(root), /unknown fragment/);
 
   await writeFile(path.join(root, "articles/teste/article.md"), source);
+  await writeFile(path.join(root, "articles/outro/article.md"),
+    source.replace("# Título", "# Outro título").replace("tags: [resiliencia]", "tags: [tag-desconhecida]"));
+  await assert.rejects(() => compileArticleCorpus(root), /unknown tag ID: tag-desconhecida/);
+
+  await writeFile(path.join(root, "articles/outro/article.md"), source.replace("# Título", "# Outro título"));
+  await rm(path.join(root, "articles/outro/cover.jpg"));
+  await assert.rejects(() => compileArticleCorpus(root), /cover asset does not exist/);
+  await writeFile(path.join(root, "articles/outro/cover.jpg"), "fixture");
   try {
     await symlink("cover.jpg", path.join(root, "articles/teste/link.jpg"));
     await assert.rejects(() => compileArticleCorpus(root), /Symbolic links/);

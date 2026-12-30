@@ -29,7 +29,13 @@ async function expectFailure(args, pattern) {
   assert.match(catalog.stdout, /explain-concept/);
   assert.match(catalog.stdout, /fundamentals/);
   assert.match(catalog.stdout, /Published topics/);
-  assert.match(catalog.stdout, /"slug":"introducao-ao-editorial"/);
+  const publishedTopics = catalog.stdout
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line.startsWith("{"))
+    .map(line => JSON.parse(line));
+  assert.ok(publishedTopics.length >= 1, "catalog --list must include at least one published topic");
+  assert.ok(publishedTopics.every(item => typeof item.slug === "string" && item.slug && typeof item.title === "string" && item.title && item.source === "markdown"));
   assert.doesNotMatch(catalog.stdout, /"bodyHtml"/);
 
   const result = await run(process.execPath, [
@@ -84,7 +90,7 @@ async function expectFailure(args, pattern) {
     "--framework", "fundamentals"
   ], /unknown task/);
   await expectFailure([
-    "--topic", "Introdução ao Editorial",
+    "--topic", publishedTopics[0].title,
     "--task", "explain-concept",
     "--framework", "fundamentals"
   ], /topic already exists/);

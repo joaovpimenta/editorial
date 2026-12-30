@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
+import { seedTestExample } from "./lib/test-articles.mjs";
 import { PUBLIC_ROOT_FILES } from "./lib/site-artifact.mjs";
 import { buildMarkdownPreview } from "./lib/markdown-site-artifact.mjs";
 
@@ -23,8 +25,7 @@ async function seedTemplateRoot(destination) {
   await cp(path.join(root, "site.config.json"), path.join(destination, "site.config.json"));
   await cp(path.join(root, "theme"), path.join(destination, "theme"), { recursive: true });
   await cp(path.join(root, "assets"), path.join(destination, "assets"), { recursive: true });
-  await cp(path.join(root, "articles"), path.join(destination, "articles"), { recursive: true });
-  await cp(path.join(root, "generation", "taxonomy", "tags.json"), path.join(destination, "generation", "taxonomy", "tags.json"));
+  await seedTestExample(destination);
   await cp(path.join(root, "content", "tts-lexicon.json"), path.join(destination, "content", "tts-lexicon.json"));
   await cp(path.join(root, "docs", "EDITORIAL.md"), path.join(destination, "docs", "EDITORIAL.md"));
   await cp(path.join(root, "CONTEXT.md"), path.join(destination, "CONTEXT.md"));
@@ -40,6 +41,10 @@ try {
   const keepRoot = path.join(temporaryRoot, "keep-example");
   await seedTemplateRoot(keepRoot);
 
+  let testTheme = "clara";
+  while (existsSync(path.join(keepRoot, "theme", "presets", testTheme + ".json"))) {
+    testTheme += "-fixture";
+  }
   const initArgs = [
     path.join(root, "scripts", "init-site.mjs"),
     "--root", keepRoot,
@@ -47,7 +52,7 @@ try {
     "--json",
     "--name", "Revista Clara",
     "--subject", "Economia",
-    "--theme", "clara",
+    "--theme", testTheme,
     "--tags", "macro,financas",
     "--repo", "org/revista",
   ];
@@ -59,14 +64,14 @@ try {
   assert.equal(firstReport.starterArticle, null);
   assert.equal(firstReport.nextStep, "node scripts/validate-site.mjs");
   assert.ok(firstReport.filesWritten.includes("site.config.json"));
-  assert.ok(firstReport.filesWritten.includes("theme/presets/clara.json"));
+  assert.ok(firstReport.filesWritten.includes(`theme/presets/${testTheme}.json`));
   assert.ok(firstReport.filesWritten.includes("theme.css"));
   assert.ok(firstReport.filesWritten.includes("site-config.js"));
 
   const secondRun = await runNode(initArgs);
   const secondReport = JSON.parse(secondRun.stdout);
   assert.deepEqual(secondReport.config, firstReport.config, "init-site.mjs must be idempotent across repeated invocations");
-  assert.equal(secondReport.filesWritten.includes("theme/presets/clara.json"), false,
+  assert.equal(secondReport.filesWritten.includes(`theme/presets/${testTheme}.json`), false,
     "repeated invocation must preserve an already-created theme preset when --theme-color is unchanged");
   const thirdRun = await runNode(initArgs);
   assert.deepEqual(JSON.parse(thirdRun.stdout).filesWritten, secondReport.filesWritten,
@@ -75,11 +80,11 @@ try {
   const configAfter = JSON.parse(await readFile(path.join(keepRoot, "site.config.json"), "utf8"));
   assert.equal(configAfter.name, "Revista Clara");
   assert.equal(configAfter.slug, "revista-clara");
-  assert.equal(configAfter.theme, "clara");
+  assert.equal(configAfter.theme, testTheme);
   assert.equal(configAfter.repo, "org/revista");
 
-  const clonedPreset = JSON.parse(await readFile(path.join(keepRoot, "theme", "presets", "clara.json"), "utf8"));
-  assert.equal(clonedPreset.name, "clara");
+  const clonedPreset = JSON.parse(await readFile(path.join(keepRoot, "theme", "presets", `${testTheme}.json`), "utf8"));
+  assert.equal(clonedPreset.name, testTheme);
   const themeCss = await readFile(path.join(keepRoot, "theme.css"), "utf8");
   assert.match(themeCss, /--color-paper:/);
   const siteConfigJs = await readFile(path.join(keepRoot, "site-config.js"), "utf8");
@@ -99,7 +104,7 @@ try {
     "--json",
     "--name", "Revista Clara",
     "--subject", "Economia",
-    "--theme", "clara",
+    "--theme", testTheme,
     "--tags", "macro,financas",
     "--repo", "org/revista",
     "--no-keep-example",
@@ -125,6 +130,46 @@ try {
   const homeHtml = await readFile(path.join(preview.destination, "index.html"), "utf8");
   assert.match(homeHtml, /Revista Clara/);
   assert.doesNotMatch(homeHtml, /tech[\s_-]?topics|joaovpimenta|\bedital\b/i);
+  await runNode([path.join(root, "scripts", "test-dist-debrand.mjs"), "--root", preview.destination]);
+
+  // 3. Owner-matching repo (e.g. joaovpimenta/meu-blog) passes debrand while residual origin links still fail.
+  const ownerRoot = path.join(temporaryRoot, "owner-repo");
+  await seedTemplateRoot(ownerRoot);
+  await runNode([
+    path.join(root, "scripts", "init-site.mjs"),
+    "--root", ownerRoot,
+    "--non-interactive",
+    "--json",
+    "--name", "Meu Blog",
+    "--subject", "Culinária",
+    "--tags", "receitas,tecnicas",
+    "--repo", "joaovpimenta/meu-blog",
+  ]);
+  await runNode([path.join(root, "scripts", "lint-articles.mjs"), "--root", ownerRoot]);
+  const ownerPreview = await buildMarkdownPreview({
+    root: ownerRoot,
+    sourceSha: "a".repeat(40),
+    destination: path.join(temporaryRoot, "owner-dist"),
+  });
+  await runNode([path.join(root, "scripts", "test-dist-debrand.mjs"), "--root", ownerPreview.destination]);
+
+  const ownerIndexPath = path.join(ownerPreview.destination, "index.html");
+  const ownerIndexHtml = await readFile(ownerIndexPath, "utf8");
+  await writeFile(ownerIndexPath, `${ownerIndexHtml}<!-- https://github.com/joaovpimenta/editorial -->`, "utf8");
+  await assert.rejects(
+    runNode([path.join(root, "scripts", "test-dist-debrand.mjs"), "--root", ownerPreview.destination]),
+    /Forbidden brand references/,
+  );
+
+  await writeFile(
+    ownerIndexPath,
+    ownerIndexHtml.replace("https://github.com/joaovpimenta/meu-blog", "https://github.com/exemplo/outro"),
+    "utf8",
+  );
+  await assert.rejects(
+    runNode([path.join(root, "scripts", "test-dist-debrand.mjs"), "--root", ownerPreview.destination]),
+    /must point \.github-stars to https:\/\/github\.com\/joaovpimenta\/meu-blog/,
+  );
 
   console.log("PASS: init-site bootstrap CLI is idempotent, generates valid tokens/config/taxonomy, and compiles previews cleanly.");
 } finally {
