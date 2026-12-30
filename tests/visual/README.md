@@ -19,6 +19,11 @@ tokens, que o resultado continua **100% fiel** ao baseline.
 3. **Screenshots full-page** — PNGs por página×viewport com diff de pixels dentro
    da tolerância de antialiasing (ou `--styles-and-dom-only` em CI cross-OS).
 
+A captura usa uma voz fictícia em português para reproduzir o estado da
+referência sem depender das vozes instaladas no computador. Assim a mensagem
+sobre disponibilidade de voz fica estável durante a captura. Os testes de
+leitura usam sua própria configuração.
+
 ## Uso
 
 ```powershell

@@ -18,7 +18,9 @@ def capture(page):
 
 with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     browser = pw.chromium.launch()
-    page = browser.new_page()
+    context, page = snapshot["new_page"](browser, {"width": 390, "height": 844})
+    page.goto("about:blank")
+    assert page.evaluate("speechSynthesis.getVoices().some(voice => voice.lang === 'pt-BR')")
     page.set_content('<a style="display:block;width:200px;height:40px">Test</a>')
     reference = capture(page)
     link = reference["pages"]["test"]["mobile"]["elements"]["link"]
@@ -36,5 +38,6 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     errors = compare(capture(page), Path(tmp), inventory, styles_and_dom_only=True)
     for prop in inventory["properties"]:
         assert any("/" + prop + ":" in error for error in errors), (prop, errors)
+    context.close()
     browser.close()
 print("PASS: cross-platform defaults, strict pixels and deliberate style changes")

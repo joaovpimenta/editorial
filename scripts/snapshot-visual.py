@@ -71,6 +71,11 @@ def new_page(browser, viewport):
     )
     page = context.new_page()
     page.add_init_script(DETERMINISTIC_RANDOM_INIT)
+    # The reference has a Portuguese voice. A headless runner can spend 2.5 s
+    # in the pending state, then wrap a different status message mid-capture.
+    page.add_init_script("""if (window.speechSynthesis) {
+        window.speechSynthesis.getVoices = () => [{lang: 'pt-BR', name: 'Visual fixture'}];
+    }""")
     return context, page
 
 
