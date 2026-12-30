@@ -65,6 +65,8 @@ jobs:
         run: |
           node scripts/build-articles.mjs
           node scripts/build-site.mjs
+      - name: Check nested list positions in the narration audit
+        run: python scripts/test-reading-positions.py
       - name: Compare base and candidate browser narration
         if: github.event_name == 'pull_request'
         env:
